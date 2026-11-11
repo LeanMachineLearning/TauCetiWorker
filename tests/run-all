@@ -320,6 +320,7 @@ RUN_STDLIB=(
   roadmap_reports.py
   target_landings.py
   target_maintenance.py
+  adoption.py
   tend_bot_permissions.py
   worker_claude_config.py
   worker_manager.py

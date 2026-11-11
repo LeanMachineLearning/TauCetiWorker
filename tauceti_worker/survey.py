@@ -477,6 +477,9 @@ class Survey:
     overlap_scan: WorkKind = field(default_factory=lambda: WorkKind("overlap-scan"))
     overlap_fix: WorkKind = field(default_factory=lambda: WorkKind("overlap-fix"))
     me_login: str = ""
+    # Other authors' PRs tended this round because nothing changed on them for TAUCETI_ADOPT_AFTER_HOURS
+    # (see adoption.py). The work units re-authorize each one before claiming it.
+    adopted: list[int] = field(default_factory=list)
     roadmap_only: str = ""
     roadmap_skip: list[str] = field(default_factory=list)
     # This is deliberately scoped by roadmap_only/roadmap_skip: authoring backpressure in a focused
@@ -1157,6 +1160,12 @@ def classify_survey(
     # Without push access, automatic bumps can still be tended when the queue service pushes their
     # repairs with its App (bump_push.py); other bot PRs (lint repairs) stay with accounts that can push.
     tend_bumps = tend_bot or (supports_external_repair and bot_on_canonical and bool(bump_push_service()))
+    # Plus, when TAUCETI_ADOPT_AFTER_HOURS is set, other authors' PRs on which nothing changed for that
+    # long (adoption.py); off by default. GitHub-only, like the other repairs of PRs this identity did
+    # not open.
+    from .adoption import adoptable
+
+    sv.adopted = sorted(p.number for p in nondraft if supports_external_repair and adoptable(p, me_login))
     tended = [
         p
         for p in nondraft
@@ -1164,6 +1173,7 @@ def classify_survey(
             sv.owns(p)
             or (tend_bot and p.author_is_bot and p.head_owner == TAUCETI_OWNER)
             or (tend_bumps and p.automatic_bump)
+            or p.number in sv.adopted
         )
         and not {label.lower() for label in p.labels} & {"keep", "hold", "wip", "human", "on-hold", "do-not-close"}
         and (allow_queue_owned or "bors-staging" not in {label.lower() for label in p.labels})
